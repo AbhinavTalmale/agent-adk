@@ -1,0 +1,19 @@
+# Template compose file — the deployer overrides HOST_PORT, CPU_LIMIT, MEM_LIMIT via env vars
+services:
+  app:
+    build: .
+    ports:
+      - "${HOST_PORT:-3002}:5000"
+    environment:
+      - FLASK_ENV=production
+    deploy:
+      resources:
+        limits:
+          cpus: "${CPU_LIMIT:-0.5}"
+          memory: "${MEM_LIMIT:-256M}"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

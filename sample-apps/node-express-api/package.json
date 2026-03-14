@@ -1,0 +1,12 @@
+{
+  "name": "node-express-api",
+  "version": "1.0.0",
+  "description": "Sample Express API for user management",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

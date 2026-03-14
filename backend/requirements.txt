@@ -1,0 +1,15 @@
+# Web framework (like Express for Python)
+fastapi[standard]>=0.115.0
+# ASGI server (like "node server.js" but for Python)
+uvicorn[standard]>=0.34.0
+
+# Database ORM (like Prisma/TypeORM for Python)
+sqlalchemy[asyncio]>=2.0.36
+# Async Postgres driver
+asyncpg>=0.30.0
+
+# Settings management (like dotenv but with type validation)
+pydantic-settings>=2.6.0
+
+# Google Agent Development Kit
+google-adk>=1.2.1

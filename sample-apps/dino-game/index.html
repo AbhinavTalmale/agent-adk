@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dino Runner</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #f7f7f7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: 'Courier New', monospace;
+    }
+    h1 { font-size: 18px; color: #535353; margin-bottom: 8px; }
+    #score {
+      font-size: 16px;
+      color: #535353;
+      margin-bottom: 12px;
+      letter-spacing: 2px;
+    }
+    canvas {
+      border: 1px solid #e0e0e0;
+      background: #fff;
+      image-rendering: pixelated;
+    }
+    #message {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #757575;
+      height: 20px;
+    }
+    /* Health check endpoint info */
+    #info {
+      position: fixed;
+      bottom: 12px;
+      font-size: 11px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+  <h1>DINO RUNNER</h1>
+  <div id="score">HI 00000 00000</div>
+  <canvas id="game" width="600" height="200"></canvas>
+  <div id="message">Press SPACE or tap to start</div>
+  <div id="info">Deployed by AI Deploy Agent</div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const msgEl = document.getElementById('message');
+
+    // Game state
+    let playing = false;
+    let gameOver = false;
+    let score = 0;
+    let hiScore = 0;
+    let speed = 4;
+    let frame = 0;
+
+    // Dino
+    const dino = {
+      x: 50, y: 160, w: 20, h: 24,
+      vy: 0, grounded: true,
+      draw() {
+        ctx.fillStyle = '#535353';
+        // Body
+        ctx.fillRect(this.x, this.y, this.w, this.h);
+        // Head
+        ctx.fillRect(this.x + 10, this.y - 10, 14, 14);
+        // Eye
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(this.x + 18, this.y - 6, 3, 3);
+        // Legs (alternate)
+        ctx.fillStyle = '#535353';
+        if (Math.floor(frame / 5) % 2 === 0) {
+          ctx.fillRect(this.x + 4, this.y + this.h, 4, 8);
+          ctx.fillRect(this.x + 12, this.y + this.h, 4, 6);
+        } else {
+          ctx.fillRect(this.x + 4, this.y + this.h, 4, 6);
+          ctx.fillRect(this.x + 12, this.y + this.h, 4, 8);
+        }
+      },
+      jump() {
+        if (this.grounded) {
+          this.vy = -10;
+          this.grounded = false;
+        }
+      },
+      update() {
+        this.vy += 0.5; // gravity
+        this.y += this.vy;
+        if (this.y >= 160) {
+          this.y = 160;
+          this.vy = 0;
+          this.grounded = true;
+        }
+      }
+    };
+
+    // Obstacles
+    let obstacles = [];
+    let spawnTimer = 0;
+
+    function spawnObstacle() {
+      const h = 20 + Math.random() * 20;
+      obstacles.push({
+        x: canvas.width,
+        y: 184 - h,
+        w: 12 + Math.random() * 10,
+        h: h,
+      });
+    }
+
+    // Ground
+    let groundOffset = 0;
+
+    function drawGround() {
+      ctx.strokeStyle = '#535353';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, 192);
+      ctx.lineTo(canvas.width, 192);
+      ctx.stroke();
+
+      // Ground texture dots
+      ctx.fillStyle = '#d0d0d0';
+      for (let i = 0; i < 30; i++) {
+        const gx = ((i * 22 + groundOffset) % (canvas.width + 20)) - 10;
+        ctx.fillRect(gx, 194 + (i % 3) * 2, 2, 1);
+      }
+    }
+
+    // Clouds
+    const clouds = [
+      { x: 100, y: 30 }, { x: 300, y: 50 }, { x: 500, y: 20 }
+    ];
+
+    function drawClouds() {
+      ctx.fillStyle = '#e8e8e8';
+      clouds.forEach(c => {
+        ctx.fillRect(c.x, c.y, 30, 8);
+        ctx.fillRect(c.x + 5, c.y - 5, 20, 5);
+        c.x -= speed * 0.3;
+        if (c.x < -40) c.x = canvas.width + 20;
+      });
+    }
+
+    // Collision check
+    function collides(a, b) {
+      return a.x < b.x + b.w &&
+             a.x + a.w > b.x &&
+             a.y < b.y + b.h &&
+             a.y + a.h > b.y;
+    }
+
+    // Main loop
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawClouds();
+      drawGround();
+      groundOffset -= speed;
+
+      if (playing && !gameOver) {
+        frame++;
+        score++;
+        speed = 4 + Math.floor(score / 500) * 0.5; // speed up over time
+
+        // Spawn obstacles
+        spawnTimer++;
+        if (spawnTimer > 60 + Math.random() * 40) {
+          spawnObstacle();
+          spawnTimer = 0;
+        }
+
+        // Update obstacles
+        obstacles.forEach(o => o.x -= speed);
+        obstacles = obstacles.filter(o => o.x > -30);
+
+        // Check collision
+        dino.update();
+        const dinoBox = { x: dino.x + 2, y: dino.y + 2, w: dino.w - 4, h: dino.h - 4 };
+        for (const o of obstacles) {
+          if (collides(dinoBox, o)) {
+            gameOver = true;
+            if (score > hiScore) hiScore = score;
+            msgEl.textContent = 'GAME OVER — Press SPACE to restart';
+          }
+        }
+      }
+
+      // Draw obstacles (cactus-like)
+      ctx.fillStyle = '#535353';
+      obstacles.forEach(o => {
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        // Little arms on cactus
+        ctx.fillRect(o.x - 3, o.y + 5, 3, 4);
+        ctx.fillRect(o.x + o.w, o.y + 8, 3, 4);
+      });
+
+      dino.draw();
+
+      // Score display
+      const hi = String(hiScore).padStart(5, '0');
+      const sc = String(score).padStart(5, '0');
+      scoreEl.textContent = `HI ${hi}  ${sc}`;
+
+      requestAnimationFrame(loop);
+    }
+
+    function startOrRestart() {
+      if (gameOver) {
+        // Reset
+        gameOver = false;
+        score = 0;
+        speed = 4;
+        obstacles = [];
+        spawnTimer = 0;
+        dino.y = 160;
+        dino.vy = 0;
+        dino.grounded = true;
+        msgEl.textContent = '';
+      }
+      if (!playing) {
+        playing = true;
+        msgEl.textContent = '';
+      }
+      dino.jump();
+    }
+
+    // Controls
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        startOrRestart();
+      }
+    });
+    canvas.addEventListener('click', startOrRestart);
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startOrRestart(); });
+
+    // Start render loop
+    loop();
+  </script>
+</body>
+</html>
